@@ -19,7 +19,7 @@ WORK = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "speedbox-bu
 PROJECT = WORK / "SPEEDBOX-iPhone-Signing"
 ARCHIVE = WORK / "SPEEDBOX.xcarchive"
 PBX = Path("SPEEDBOX.xcodeproj/project.pbxproj")
-SOURCE_HASH = "01b7c4ff914380f858c3b55d5cea1e1596f88618c957e896ae37d5321f59feab"
+SOURCE_HASH = "4f8ad6a84bfab10b8df4791fe6281e6d2b0e872ed6faf7e1460bb40244a7b522"
 DEVICE_HASH = "6afaaef0b6b4f52091d3599a5955a447ece7393ae622f83c8830a5e383b5f931"
 BASE = "com.speedbox.client"
 GROUP = "group." + BASE
@@ -76,6 +76,21 @@ def unpack(inputs, work):
     archive.unlink()
 
 
+def check_iphone_launch(base, info):
+    manifest = info.get('UIApplicationSceneManifest', {})
+    roles = manifest.get('UISceneConfigurations', {})
+    scenes = roles.get('UIWindowSceneSessionRoleApplication', [])
+    require(manifest.get('UIApplicationSupportsMultipleScenes') is False and len(scenes) == 1,
+            'Missing or invalid iPhone scene manifest')
+    scene = scenes[0]
+    require(scene.get('UISceneClassName') == 'UIWindowScene'
+            and scene.get('UISceneDelegateClassName') == 'FlutterSceneDelegate'
+            and scene.get('UISceneStoryboardFile') == 'Main', 'Invalid Flutter scene configuration')
+    require((base/'Base.lproj/Main.storyboardc/Info.plist').is_file(), 'Missing Main storyboard')
+    require(b'didInitializeImplicitFlutterEngine:' in (base/info['CFBundleExecutable']).read_bytes(),
+            'Missing Flutter engine initialization callback')
+
+
 def verify_inputs(project):
     pbx = read(project / PBX)
     found = set()
@@ -99,11 +114,12 @@ def verify_inputs(project):
             require("packet-tunnel-provider" in rights[VPN], "Tunnel entitlement missing")
         require(os.access(project / name / "Payload" / name, os.X_OK), "Executable missing for " + name)
     require(found == set(TARGETS), "Wrong Xcode targets.")
+    check_iphone_launch(project / "Runner/Payload", read(project / "Runner/Info.plist"))
     fw = project / "Runner/Frameworks"
     require({p.stem for p in fw.glob("*.framework")} == FRAMEWORKS, "Unexpected framework set.")
     for name in FRAMEWORKS:
         require(os.access(fw / (name + ".framework") / name, os.X_OK), "Missing " + name)
-    print("Verified original SPEEDBOX 3.2.0 (20), 3 targets and 5 frameworks.", flush=True)
+    print("Verified SPEEDBOX 3.2.0 R2 (20), 3 targets and 5 frameworks.", flush=True)
 
 
 def decode_profile(path):
@@ -154,6 +170,8 @@ def manual_settings(project, profiles, team, cert, export):
 
 
 def verify_bundle(app):
+    check_iphone_launch(app, read(app / "Info.plist"))
+    print("R2 scene, storyboard and Flutter engine callback verified.", flush=True)
     for name, (_, bid) in TARGETS.items():
         bundle = app if name == "Runner" else app / "PlugIns" / (name + ".appex")
         info = read(bundle / "Info.plist")
