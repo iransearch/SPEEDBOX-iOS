@@ -46,7 +46,7 @@ jobs:
           test -s "$file"
           digest=$(shasum -a 256 "$file" | awk '{print $1}')
           gh release create "speedbox-3.2.0-r2-adhoc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
-            --repo "$GITHUB_REPOSITORY" --draft --target "$(git rev-parse HEAD)" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "SPEEDBOX 3.2.0 R2 (20) for one iPhone" \
-            --notes "Private Ad Hoc IPA. Contains device-specific profiles. Keep this release unpublished. SHA-256: $digest" \
+            --notes "Private Ad Hoc IPA. Contains device-specific profiles. Keep this release unpublished. Build source $(git rev-parse HEAD). SHA-256: $digest" \
             "$file"
