@@ -1,0 +1,51 @@
+name: SPEEDBOX private IPA
+run-name: SPEEDBOX 3.2.0 • Signed iPhone IPA (unpublished draft)
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verified-ipa:
+    if: >-
+      github.repository_id == '1514323510' && github.event.repository.private &&
+      github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the reviewed SPEEDBOX 3.2.0 build
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ee0c49ddec727028e7ef3c4bb8213e4440ebb735
+          persist-credentials: false
+      - name: Verify the project and Xcode toolchain
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_27.3.app/Contents/Developer ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          python3 ci/speedbox.py prepare
+      - name: Sign, export and verify one registered iPhone
+        env:
+          SB_P12: ${{ secrets.SB_P12 }}
+          SB_PASSWORD: ${{ secrets.SB_PASSWORD }}
+          SB_APP: ${{ secrets.SB_APP }}
+          SB_TUNNEL: ${{ secrets.SB_TUNNEL }}
+          SB_WIDGETS: ${{ secrets.SB_WIDGETS }}
+        run: python3 ci/speedbox.py sign
+      - name: Save as an unpublished draft in this private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          file=output/SPEEDBOX-3.2.0.ipa
+          test -s "$file"
+          digest=$(shasum -a 256 "$file" | awk '{print $1}')
+          gh release create "speedbox-3.2.0-adhoc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$(git rev-parse HEAD)" \
+            --title "SPEEDBOX 3.2.0 (20) for one iPhone" \
+            --notes "Private Ad Hoc IPA. Contains device-specific profiles. Keep this release unpublished. SHA-256: $digest" \
+            "$file"
