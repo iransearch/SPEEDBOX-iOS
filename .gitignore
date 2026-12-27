@@ -1,0 +1,16 @@
+*.p12
+*.pfx
+*.cer
+*.csr
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.ipa
+*.xcarchive/
+*.xcuserstate
+.DS_Store
+.env*
+__pycache__/
+output/

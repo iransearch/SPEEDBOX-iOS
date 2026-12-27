@@ -1,0 +1,58 @@
+name: SPEEDBOX iPhone
+run-name: "SPEEDBOX 3.2.0 • ${{ inputs.sign && 'Ad Hoc IPA' || 'Xcode archive check' }}"
+on:
+  push:
+    paths:
+      - '.github/workflows/speedbox.yml'
+      - 'ci/speedbox.py'
+      - 'input/SPEEDBOX.zip*'
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Create and verify a signed IPA for the registered iPhone
+        type: boolean
+        default: true
+        required: true
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.event.repository.private && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: xcode-27
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Select Xcode and validate the uploaded project
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_27.3.app/Contents/Developer ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 ci/speedbox.py prepare
+      - name: Validate archive without a signing identity
+        if: ${{ !inputs.sign }}
+        run: python3 ci/speedbox.py check
+      - name: Archive and sign for the registered iPhone
+        if: ${{ inputs.sign }}
+        env:
+          SB_P12: ${{ secrets.SB_P12 }}
+          SB_PASSWORD: ${{ secrets.SB_PASSWORD }}
+          SB_APP: ${{ secrets.SB_APP }}
+          SB_TUNNEL: ${{ secrets.SB_TUNNEL }}
+          SB_WIDGETS: ${{ secrets.SB_WIDGETS }}
+        run: python3 ci/speedbox.py sign
+      - name: Upload verified IPA
+        if: ${{ success() && inputs.sign }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SPEEDBOX-3.2.0-iPhone-${{ github.run_number }}
+          path: output/SPEEDBOX-3.2.0.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
