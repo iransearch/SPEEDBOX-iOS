@@ -19,7 +19,7 @@ WORK = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "speedbox-bu
 PROJECT = WORK / "SPEEDBOX-iPhone-Signing"
 ARCHIVE = WORK / "SPEEDBOX.xcarchive"
 PBX = Path("SPEEDBOX.xcodeproj/project.pbxproj")
-SOURCE_HASH = "4f8ad6a84bfab10b8df4791fe6281e6d2b0e872ed6faf7e1460bb40244a7b522"
+SOURCE_HASH = "c79a00f690605c2813310049b62ee6791cc4e26f651c0e19842afa845de5bd17"
 DEVICE_HASH = "6afaaef0b6b4f52091d3599a5955a447ece7393ae622f83c8830a5e383b5f931"
 BASE = "com.speedbox.client"
 GROUP = "group." + BASE
@@ -27,7 +27,10 @@ TARGETS = {"Runner": ("SB_APP", BASE), "PacketTunnel": ("SB_TUNNEL", BASE + ".tu
            "SpeedWidgets": ("SB_WIDGETS", BASE + ".widgets")}
 VPN = "com.apple.developer.networking.networkextension"
 GROUPS = "com.apple.security.application-groups"
-FRAMEWORKS = {"App", "Flutter", "device_info_plus", "mobile_scanner", "path_provider_foundation"}
+VERSION = "3.2.1"
+BUILD = "21"
+MIN_IOS = "15.0"
+FRAMEWORKS = {"App", "Flutter", "mobile_scanner", "path_provider_foundation"}
 
 
 def require(ok, message):
@@ -91,6 +94,16 @@ def check_iphone_launch(base, info):
             'Missing Flutter engine initialization callback')
 
 
+def check_frameworks(folder):
+    require({p.stem for p in folder.glob("*.framework")} == FRAMEWORKS, "Unexpected framework set.")
+    for name in FRAMEWORKS:
+        framework = folder / (name + ".framework")
+        require(os.access(framework / name, os.X_OK), "Missing " + name)
+        minimum = read(framework / "Info.plist")["MinimumOSVersion"]
+        parts = tuple(map(int, minimum.split(".")))
+        require(parts + (0,) * (3 - len(parts)) <= (15, 0, 0), name + " requires iOS " + minimum)
+
+
 def verify_inputs(project):
     pbx = read(project / PBX)
     found = set()
@@ -106,8 +119,9 @@ def verify_inputs(project):
         info = read(project / cfg["INFOPLIST_FILE"])
         rights = read(project / cfg["CODE_SIGN_ENTITLEMENTS"])
         require(info["CFBundleIdentifier"] == cfg["PRODUCT_BUNDLE_IDENTIFIER"] == bid and
-                info["CFBundleShortVersionString"] == "3.2.0" and info["CFBundleVersion"] == "20"
-                and info["MinimumOSVersion"] == "17.0", "Unexpected version or identifier for " + name)
+                info["CFBundleShortVersionString"] == cfg["MARKETING_VERSION"] == "3.2.0" and
+                info["CFBundleVersion"] == cfg["CURRENT_PROJECT_VERSION"] == "20" and
+                info["MinimumOSVersion"] == cfg["IPHONEOS_DEPLOYMENT_TARGET"] == MIN_IOS, "Unexpected version or identifier for " + name)
         require(cfg["SB_GROUP"] == GROUP and rights[GROUPS] == ["$(SB_GROUP)"] and
                 info["SBGroup"] == "$(SB_GROUP)", "Unexpected App Group for " + name)
         if name != "SpeedWidgets":
@@ -115,11 +129,29 @@ def verify_inputs(project):
         require(os.access(project / name / "Payload" / name, os.X_OK), "Executable missing for " + name)
     require(found == set(TARGETS), "Wrong Xcode targets.")
     check_iphone_launch(project / "Runner/Payload", read(project / "Runner/Info.plist"))
-    fw = project / "Runner/Frameworks"
-    require({p.stem for p in fw.glob("*.framework")} == FRAMEWORKS, "Unexpected framework set.")
-    for name in FRAMEWORKS:
-        require(os.access(fw / (name + ".framework") / name, os.X_OK), "Missing " + name)
-    print("Verified SPEEDBOX 3.2.0 R2 (20), 3 targets and 5 frameworks.", flush=True)
+    check_frameworks(project / "Runner/Frameworks")
+    print("Verified B8 input, 3 targets and 4 frameworks for iOS 15.", flush=True)
+
+
+def set_version(project):
+    """Update only the extracted copy. The B8 ZIP and precompiled code remain unchanged."""
+    pbx = read(project / PBX)
+    updated = set()
+    for obj in pbx["objects"].values():
+        cfg = obj.get("buildSettings", {})
+        bid = cfg.get("PRODUCT_BUNDLE_IDENTIFIER")
+        if not bid:
+            continue
+        path = project / cfg["INFOPLIST_FILE"]
+        info = read(path)
+        require(info["CFBundleIdentifier"] == bid, "Version target mismatch.")
+        cfg.update(MARKETING_VERSION=VERSION, CURRENT_PROJECT_VERSION=BUILD)
+        info.update(CFBundleShortVersionString=VERSION, CFBundleVersion=BUILD)
+        write(path, info)
+        updated.add(bid)
+    require(updated == {bid for _, bid in TARGETS.values()}, "Missing target for version update.")
+    write(project / PBX, pbx)
+    print(f"Packaging SPEEDBOX {VERSION} ({BUILD}) from B8.", flush=True)
 
 
 def decode_profile(path):
@@ -171,12 +203,14 @@ def manual_settings(project, profiles, team, cert, export):
 
 def verify_bundle(app):
     check_iphone_launch(app, read(app / "Info.plist"))
-    print("R2 scene, storyboard and Flutter engine callback verified.", flush=True)
+    check_frameworks(app / "Frameworks")
+    print("B8 scene, storyboard and Flutter engine callback verified.", flush=True)
     for name, (_, bid) in TARGETS.items():
         bundle = app if name == "Runner" else app / "PlugIns" / (name + ".appex")
         info = read(bundle / "Info.plist")
         require(info["CFBundleIdentifier"] == bid and info["SBGroup"] == GROUP and
-                info["CFBundleShortVersionString"] == "3.2.0" and info["CFBundleVersion"] == "20",
+                info["CFBundleShortVersionString"] == VERSION and info["CFBundleVersion"] == BUILD and
+                info["MinimumOSVersion"] == MIN_IOS,
                 "Unexpected metadata for " + name)
         exe = bundle / info["CFBundleExecutable"]
         require(os.access(exe, os.X_OK), "Missing executable " + name)
@@ -211,8 +245,6 @@ def verify_ipa(ipa, team, udid, profiles):
     verify_bundle(app)
     require({p.name for p in (app / "PlugIns").glob("*.appex")} ==
             {"PacketTunnel.appex", "SpeedWidgets.appex"}, "Unexpected extensions.")
-    require({p.stem for p in (app / "Frameworks").glob("*.framework")} == FRAMEWORKS,
-            "Unexpected frameworks in IPA.")
     for framework in (app / "Frameworks").glob("*.framework"):
         verify_code(framework, team)
     for name in TARGETS:
@@ -233,7 +265,7 @@ def verify_ipa(ipa, team, udid, profiles):
 def result(ipa):
     folder = ROOT / "output"
     folder.mkdir(exist_ok=True)
-    target = folder / "SPEEDBOX-3.2.0.ipa"
+    target = folder / f"SPEEDBOX-{VERSION}-B8.ipa"
     shutil.copyfile(ipa, target)
     print("Verified signed IPA for exactly one iPhone. SHA-256:", hashlib.sha256(target.read_bytes()).hexdigest())
 
@@ -328,6 +360,7 @@ def main(mode):
         run("xcodebuild", "-list", "-project", "SPEEDBOX.xcodeproj", cwd=PROJECT)
         return
     verify_inputs(PROJECT)
+    set_version(PROJECT)
     try:
         if mode == "sign":
             sign()
