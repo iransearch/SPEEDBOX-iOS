@@ -1,14 +1,14 @@
-# SPEEDBOX 3.2.1 B8 for a registered iPhone
+# SPEEDBOX 3.2.2 B9 for a registered iPhone
 
-This private project uses Xcode 27 on GitHub Actions to package a fixed, precompiled iOS app. The original B8 package is 3.2.0 (20). The workflow sets the version to 3.2.1 (21) for the app and both extensions in the extracted Xcode project. The compiled Flutter UI can still display its own version label. It contains Runner, PacketTunnel, SpeedWidgets and four frameworks. Minimum iOS version is 15.0.
+This private project uses Xcode 27 on GitHub Actions to package a fixed, precompiled iOS app. The original B9 package is 3.2.0 (20). The workflow sets the version to 3.2.2 (22) for the app and both extensions in the extracted Xcode project. The compiled Flutter UI can still display its own version label. It contains Runner, PacketTunnel, SpeedWidgets and five frameworks. Minimum iOS version is 15.0.
 
 ## Archive check
 
-The input is the original ZIP at `input/SPEEDBOX.zip` or consecutive binary slices named `input/SPEEDBOX.zip.part000`, `input/SPEEDBOX.zip.part001` and so on. The SHA-256 digest of the joined ZIP must be `c79a00f690605c2813310049b62ee6791cc4e26f651c0e19842afa845de5bd17`. The project and compiled binaries remain inside the ZIP. A push to the default branch changing the input, workflow or build script requests an unsigned Xcode archive check. It requires no Apple credentials and publishes no app.
+The 16 files in `input/` use the same Git blobs as the original `B9/iPhone/` parts. The iPhone workflows only check out the signing scripts and the active input, leaving the Mac kit separate. The input is the original ZIP at `input/SPEEDBOX.zip` or consecutive binary slices named `input/SPEEDBOX.zip.part000`, `input/SPEEDBOX.zip.part001` and so on. The SHA-256 digest of the joined ZIP must be `1f6df79d186b9df818fc6d8111451dab6cb169fbb9b6474d391fae3a0231c83b`. The project and compiled binaries remain inside the ZIP. A push to the default branch changing the input, workflow or build script requests an unsigned Xcode archive check. It requires no Apple credentials and publishes no app.
 
 ## Signed build
 
-The private repository's default branch must contain the workflow. For B8 use Actions → SPEEDBOX private IPA → Run workflow on main as the owner. It signs the reviewed B8 revision and saves SPEEDBOX-3.2.1-B8.ipa to an unpublished private draft release. Keep it private. The CI checks the Flutter scene manifest, Main storyboard and engine initialization callback before archiving and after export. Never store signing inputs in Git. That includes all three Ad Hoc profiles. Use a dedicated private repository with trusted maintainers. Only the signing step gets the following Actions secrets.
+The private repository's default branch must contain the workflow. For B9 use Actions → SPEEDBOX private IPA → Run workflow on main as the owner. It signs the reviewed B9 revision and saves SPEEDBOX-3.2.2-B9.ipa to an unpublished private draft release. Keep it private. CI verifies the Flutter scene, Main storyboard, engine initialization callback and frameworks. It runs the B9 privacy manifest checks on the archive and on the exported app. Never store signing inputs in Git. That includes all three Ad Hoc profiles. Use a dedicated private repository with trusted maintainers. Only the signing step gets the following Actions secrets.
 
 | Secret | Content |
 | --- | --- |

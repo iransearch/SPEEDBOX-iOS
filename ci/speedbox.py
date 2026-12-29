@@ -19,7 +19,7 @@ WORK = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "speedbox-bu
 PROJECT = WORK / "SPEEDBOX-iPhone-Signing"
 ARCHIVE = WORK / "SPEEDBOX.xcarchive"
 PBX = Path("SPEEDBOX.xcodeproj/project.pbxproj")
-SOURCE_HASH = "c79a00f690605c2813310049b62ee6791cc4e26f651c0e19842afa845de5bd17"
+SOURCE_HASH = "1f6df79d186b9df818fc6d8111451dab6cb169fbb9b6474d391fae3a0231c83b"
 DEVICE_HASH = "6afaaef0b6b4f52091d3599a5955a447ece7393ae622f83c8830a5e383b5f931"
 BASE = "com.speedbox.client"
 GROUP = "group." + BASE
@@ -27,10 +27,10 @@ TARGETS = {"Runner": ("SB_APP", BASE), "PacketTunnel": ("SB_TUNNEL", BASE + ".tu
            "SpeedWidgets": ("SB_WIDGETS", BASE + ".widgets")}
 VPN = "com.apple.developer.networking.networkextension"
 GROUPS = "com.apple.security.application-groups"
-VERSION = "3.2.1"
-BUILD = "21"
+VERSION = "3.2.2"
+BUILD = "22"
 MIN_IOS = "15.0"
-FRAMEWORKS = {"App", "Flutter", "mobile_scanner", "path_provider_foundation"}
+FRAMEWORKS = {"App", "Flutter", "mobile_scanner", "path_provider_foundation", "url_launcher_ios"}
 
 
 def require(ok, message):
@@ -130,11 +130,11 @@ def verify_inputs(project):
     require(found == set(TARGETS), "Wrong Xcode targets.")
     check_iphone_launch(project / "Runner/Payload", read(project / "Runner/Info.plist"))
     check_frameworks(project / "Runner/Frameworks")
-    print("Verified B8 input, 3 targets and 4 frameworks for iOS 15.", flush=True)
+    print("Verified B9 input, 3 targets and 5 frameworks for iOS 15.", flush=True)
 
 
 def set_version(project):
-    """Update only the extracted copy. The B8 ZIP and precompiled code remain unchanged."""
+    """Update only the extracted copy. The B9 ZIP and precompiled code remain unchanged."""
     pbx = read(project / PBX)
     updated = set()
     for obj in pbx["objects"].values():
@@ -151,7 +151,7 @@ def set_version(project):
         updated.add(bid)
     require(updated == {bid for _, bid in TARGETS.values()}, "Missing target for version update.")
     write(project / PBX, pbx)
-    print(f"Packaging SPEEDBOX {VERSION} ({BUILD}) from B8.", flush=True)
+    print(f"Packaging SPEEDBOX {VERSION} ({BUILD}) from B9.", flush=True)
 
 
 def decode_profile(path):
@@ -204,7 +204,10 @@ def manual_settings(project, profiles, team, cert, export):
 def verify_bundle(app):
     check_iphone_launch(app, read(app / "Info.plist"))
     check_frameworks(app / "Frameworks")
-    print("B8 scene, storyboard and Flutter engine callback verified.", flush=True)
+    run(sys.executable, "-I", PROJECT / "check_export.py", "--privacy", app)
+    launcher = Path("url_launcher_ios.framework/url_launcher_ios_privacy.bundle/PrivacyInfo.xcprivacy")
+    require((app / "Frameworks" / launcher).is_file(), "Missing URL launcher privacy manifest.")
+    print("B9 scene, storyboard and Flutter engine callback verified.", flush=True)
     for name, (_, bid) in TARGETS.items():
         bundle = app if name == "Runner" else app / "PlugIns" / (name + ".appex")
         info = read(bundle / "Info.plist")
@@ -265,7 +268,7 @@ def verify_ipa(ipa, team, udid, profiles):
 def result(ipa):
     folder = ROOT / "output"
     folder.mkdir(exist_ok=True)
-    target = folder / f"SPEEDBOX-{VERSION}-B8.ipa"
+    target = folder / f"SPEEDBOX-{VERSION}-B9.ipa"
     shutil.copyfile(ipa, target)
     print("Verified signed IPA for exactly one iPhone. SHA-256:", hashlib.sha256(target.read_bytes()).hexdigest())
 
