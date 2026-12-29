@@ -101,7 +101,8 @@ def configure(project):
             require(rights[VPN] == ['packet-tunnel-provider-systemextension'], 'Missing Mac VPN capability')
         if name == 'Runner':
             require(rights.get(INSTALL) is True, 'Missing system extension capability')
-        cfg.update(CURRENT_PROJECT_VERSION=BUILD, MARKETING_VERSION=VERSION, DEVELOPMENT_TEAM=TEAM)
+        cfg.update(CURRENT_PROJECT_VERSION=BUILD, MARKETING_VERSION=VERSION, DEVELOPMENT_TEAM=TEAM,
+                   ALWAYS_SEARCH_USER_PATHS='NO', COPY_PHASE_STRIP='NO')
         info.update(CFBundleVersion=BUILD, CFBundleShortVersionString=VERSION)
         write(info_path, info)
     write(path, pbx)
@@ -120,7 +121,8 @@ def check_binary(binary, frameworks):
     require(binary.is_file() and os.access(binary, os.X_OK), 'Missing executable ' + str(binary))
     if sys.platform != 'darwin':
         return
-    run('xcrun', 'lipo', binary, '-verify_arch', *ARCHS)
+    found = sp.check_output(['xcrun', 'lipo', '-archs', binary], text=True).split()
+    require(set(found) == set(ARCHS), f'Expected both architectures in {binary.name}, found {found}')
     for arch in ARCHS:
         deps = sp.check_output(['xcrun', 'otool', '-arch', arch, '-L', binary], text=True)
         for link in re.findall(r'^\s+@rpath/([^\s]+)', deps, flags=re.MULTILINE):
