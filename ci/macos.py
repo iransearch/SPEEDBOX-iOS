@@ -18,7 +18,8 @@ SOURCE = '7c792d43befc1c27e6327a4fb57d70fb19897e8127869e65de6a5b11de96b461'
 VERSION, BUILD = '3.2.2', '22'
 LABEL = f'SPEEDBOX-{VERSION}-B9-macOS'
 TEAM = 'SV4YJ265QX'
-BASE = 'com.speedbox.client'
+ORIGINAL = 'com.speedbox.client'
+BASE = ORIGINAL + '.mac'
 GROUP = TEAM + '.' + BASE
 EXT = Path('Library/SystemExtensions') / (BASE + '.tunnel.systemextension')
 TARGETS = {
@@ -90,20 +91,33 @@ def configure(project):
         info_path = project / cfg['INFOPLIST_FILE']
         info = read(info_path)
         rights = read(project / cfg['CODE_SIGN_ENTITLEMENTS'])
-        require(info['CFBundleIdentifier'] == cfg['PRODUCT_BUNDLE_IDENTIFIER'] == bid and
-                info['CFBundleExecutable'] == exe and cfg['ENABLE_HARDENED_RUNTIME'] == 'YES' and
+        old_bid = bid.replace(BASE, ORIGINAL, 1)
+        old_exe = exe.replace(BASE, ORIGINAL, 1)
+        require(info['CFBundleIdentifier'] == cfg['PRODUCT_BUNDLE_IDENTIFIER'] == old_bid and
+                info['CFBundleExecutable'] == cfg['EXECUTABLE_NAME'] == old_exe and
+                cfg['ENABLE_HARDENED_RUNTIME'] == 'YES' and
                 info['CFBundleShortVersionString'] == cfg['MARKETING_VERSION'] == '3.2.0' and
                 info['CFBundleVersion'] == cfg['CURRENT_PROJECT_VERSION'] == '20' and
                 info['LSMinimumSystemVersion'] == cfg['MACOSX_DEPLOYMENT_TARGET'] == '13.0' and
                 info['SBGroup'] == '$(SB_GROUP)' and rights[GROUPS] == ['$(SB_GROUP)'] and
-                cfg['SB_GROUP'] == '$(DEVELOPMENT_TEAM).' + BASE, 'Unexpected settings for ' + name)
+                cfg['SB_GROUP'] == '$(DEVELOPMENT_TEAM).' + ORIGINAL, 'Unexpected settings for ' + name)
         if name != 'SpeedWidgets':
             require(rights[VPN] == ['packet-tunnel-provider-systemextension'], 'Missing Mac VPN capability')
         if name == 'Runner':
             require(rights.get(INSTALL) is True, 'Missing system extension capability')
+        if name == 'PacketTunnel':
+            # macOS names the system extension and its executable after its identifier.
+            binary = project / name / 'Payload/MacOS' / old_exe
+            binary.rename(binary.with_name(exe))
+            target['productName'] = cfg['PRODUCT_NAME'] = exe
+            objects[target['productReference']]['path'] = EXT.name
         cfg.update(CURRENT_PROJECT_VERSION=BUILD, MARKETING_VERSION=VERSION, DEVELOPMENT_TEAM=TEAM,
-                   ALWAYS_SEARCH_USER_PATHS='NO', COPY_PHASE_STRIP='NO')
-        info.update(CFBundleVersion=BUILD, CFBundleShortVersionString=VERSION)
+                   ALWAYS_SEARCH_USER_PATHS='NO', COPY_PHASE_STRIP='NO', EXECUTABLE_NAME=exe,
+                   SB_GROUP='$(DEVELOPMENT_TEAM).' + BASE, PRODUCT_BUNDLE_IDENTIFIER=bid)
+        info.update(CFBundleVersion=BUILD, CFBundleShortVersionString=VERSION,
+                    CFBundleIdentifier=bid, CFBundleExecutable=exe)
+        if info.get('CFBundleName') == old_exe:
+            info['CFBundleName'] = exe
         write(info_path, info)
     write(path, pbx)
 
