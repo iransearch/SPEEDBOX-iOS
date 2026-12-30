@@ -1,0 +1,193 @@
+name: SPEEDBOX Mac notarization B11
+run-name: SPEEDBOX 3.2.3 B11 • Apple notarization and Gatekeeper
+on:
+  push:
+    branches: [macos]
+    paths: ['.github/workflows/notarize-b11.yml']
+permissions: {}
+jobs:
+  notarize:
+    if: >-
+      github.repository_id == '1514323510' && github.event.repository.private &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.event.before == '6a6179a968b677281d0fe24aa653c1274393841d' && github.ref == 'refs/heads/macos'
+    runs-on: xcode-27
+    timeout-minutes: 24
+    permissions:
+      contents: write
+    env:
+      INPUT: SPEEDBOX-3.2.3-B11-macOS.dmg
+      FINAL: SPEEDBOX-3.2.3-B11-macOS-Notarized.dmg
+      DIGEST: 2d162efc78616f3b3996ed6d0027e0a150cf77b176de33499fbe232d1d58b89b
+    steps:
+      - name: Fetch and verify the exact private Developer ID build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/970662026" > "$INPUT"
+          echo "$DIGEST  $INPUT" | shasum -a 256 -c -
+          xcodebuild -version
+          hdiutil verify "$INPUT"
+          codesign --verify --strict "$INPUT"
+          codesign -dv --verbose=4 "$INPUT" 2>&1 | grep -Fx 'TeamIdentifier=SV4YJ265QX'
+          codesign -dv --verbose=4 "$INPUT" 2>&1 | grep -q '^Authority=Developer ID Application:'
+      - name: Submit only the signed B11 disk image and require Apple acceptance
+        id: notary
+        env:
+          SB_MAC_NOTARY_B11_ID: ${{ secrets.SB_MAC_NOTARY_B11_ID }}
+          SB_MAC_NOTARY_B11_PASSWORD: ${{ secrets.SB_MAC_NOTARY_B11_PASSWORD }}
+          SUBMISSION_ID: ''
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          """One signed B11 disk image, one submission, no signing key or checkout."""
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess as sp
+          import sys
+          import time
+          from uuid import UUID
+
+          image = Path(os.environ["INPUT"])
+          email = os.environ.pop("SB_MAC_NOTARY_B11_ID", "").strip()
+          password = os.environ.pop("SB_MAC_NOTARY_B11_PASSWORD", "").strip()
+          if not email or not password:
+              sys.exit("Temporary Apple notarization credentials are missing.")
+          if hashlib.sha256(image.read_bytes()).hexdigest() != os.environ["DIGEST"]:
+              sys.exit("Input digest mismatch.")
+          auth = ["--team-id", "SV4YJ265QX", "--apple-id", email, "--password", password]
+
+          def request(task, *args, timeout=180):
+              # No shell and no uncaught subprocess exceptions containing credentials.
+              try:
+                  p = sp.run(["xcrun", "notarytool", task, *args, *auth, "--output-format", "json"],
+                             text=True, capture_output=True, timeout=timeout)
+              except sp.TimeoutExpired:
+                  sys.exit(f"Timed out during {task}. Check Apple history before resubmitting.")
+              if p.returncode:
+                  message = (p.stderr or p.stdout).replace(email, "***").replace(password, "***")
+                  message = re.sub(r'https?://\S+', '[URL]', message)
+                  sys.exit(f"notarytool {task} failed. " + message[:550])
+              return json.loads(p.stdout)
+
+          def status_of(item):
+              return item.get("status", "In Progress")
+
+          def read_log(identifier):
+              try:
+                  p = sp.run(["xcrun", "notarytool", "log", identifier, *auth],
+                             capture_output=True, text=True, timeout=90)
+                  return json.loads(p.stdout) if p.returncode == 0 else None
+              except (ValueError, sp.TimeoutExpired):
+                  return None
+
+          resume = os.getenv("SUBMISSION_ID", "").strip()
+          if resume:
+              submission = str(UUID(resume))
+          else:
+              if os.environ.get("GITHUB_RUN_ATTEMPT") != "1":
+                  sys.exit("Resume by Apple submission ID to avoid duplicate uploads.")
+              response = request("submit", str(image), "--no-wait", "--no-progress", timeout=480)
+              submission = str(UUID(response["id"]))
+          print("Apple submission ID", submission, flush=True)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("Apple submission", submission, file=summary)
+          deadline = time.monotonic() + 8 * 60
+          last = None
+          while True:
+              state = status_of(request("info", submission))
+              if state != last:
+                  print("Apple status", state, flush=True)
+                  last = state
+              if state != "In Progress":
+                  break
+              if time.monotonic() >= deadline:
+                  sys.exit("Apple review is ongoing. Resume by submission ID.")
+              time.sleep(20)
+          log = read_log(submission)
+          if log:
+              if log.get("sha256") and log["sha256"].lower() != os.environ["DIGEST"]:
+                  sys.exit("Apple reviewed a different image.")
+              if log.get("jobId") and log["jobId"].lower() != submission:
+                  sys.exit("Unexpected log submission ID.")
+              records = log.get("ticketContents") or []
+              print("Ticket entries", len(records))
+              for component in ("systemextension/", "SpeedWidgets.appex/", "Contents/MacOS/SPEEDBOX"):
+                  print(component, sum(component in r.get("path", "") for r in records))
+              for issue in (log.get("issues") or [])[:25]:
+                  print("Apple issue", issue.get("severity"), issue.get("path"), issue.get("message"))
+              if log.get("status") and log["status"] != state:
+                  sys.exit("Review and log status differ.")
+          if state != "Accepted":
+              sys.exit("Apple did not accept this image.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("submission=" + submission, file=output)
+          PY
+      - name: Staple and validate the notarization ticket and the mounted app
+        run: |
+          set -euo pipefail
+          cp "$INPUT" "$FINAL"
+          for delay in 0 15 30 60; do
+            sleep "$delay"
+            if xcrun stapler staple "$FINAL"; then break; fi
+          done
+          xcrun stapler validate "$FINAL"
+          codesign --verify --strict "$FINAL"
+          hdiutil verify "$FINAL"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$FINAL"
+          mount="$RUNNER_TEMP/speedbox-check"
+          mkdir "$mount"
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mount" "$FINAL"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/SPEEDBOX.app"
+          vpn="$app/Contents/Library/SystemExtensions/com.speedbox.client.mac.tunnel.systemextension"
+          widget="$app/Contents/PlugIns/SpeedWidgets.appex"
+          for bundle in "$app" "$vpn" "$widget"; do
+            codesign --verify --deep --strict --all-architectures "$bundle"
+            codesign -dv --verbose=4 "$bundle" 2>&1 | grep -Fx 'TeamIdentifier=SV4YJ265QX'
+            test "$(plutil -extract CFBundleShortVersionString raw -o - "$bundle/Contents/Info.plist")" = 3.2.3
+            test "$(plutil -extract CFBundleVersion raw -o - "$bundle/Contents/Info.plist")" = 23
+          done
+          spctl --assess --type execute --verbose=4 "$app"
+          echo "Gatekeeper and mounted app verified"
+          shasum -a 256 "$FINAL"
+      - name: Save only the validated image to an unpublished private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBMISSION: ${{ steps.notary.outputs.submission }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+          digest=$(shasum -a 256 "$FINAL" | awk '{print $1}')
+          gh release create "mac-b11-notarized-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "SPEEDBOX 3.2.3 B11 · notarized macOS disk image" \
+            --notes "Developer ID signed. Apple submission $SUBMISSION accepted. Ticket stapled and verified. Original SHA-256 $DIGEST. Final SHA-256 $digest." "$FINAL"
+          file="$FINAL"
+          name=$(basename "$file")
+          digest=$(shasum -a 256 "$file" | awk '{print $1}')
+          size=$(wc -c < "$file" | tr -d '[:space:]')
+          test "$size" -gt 0
+          for delay in 0 3 6 12 20; do
+            sleep "$delay"
+            if url=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" | jq -er \
+              --arg suffix "-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+              --arg name "$name" --arg digest "sha256:$digest" --argjson size "$size" \
+              --arg prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/" '
+              [ .[] | select(.draft and (.tag_name | endswith($suffix)))
+                | .assets[] | select(.state == "uploaded" and .name == $name and
+                  .size == $size and .digest == $digest)
+                | .browser_download_url | select(startswith($prefix) and endswith("/" + $name))
+              ] | if length == 1 then .[0] else empty end'); then
+              printf '[%s](%s) · %s bytes\n\nSHA-256 `%s`\n' "$name" "$url" "$size" "$digest" >> "$GITHUB_STEP_SUMMARY"
+              echo "Verified private GitHub asset $name ($size bytes) SHA-256 $digest"
+              exit 0
+            fi
+          done
+          echo "GitHub did not confirm the expected private asset." >&2
+          exit 1
