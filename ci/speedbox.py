@@ -20,7 +20,8 @@ PROJECT = WORK / "SPEEDBOX-iPhone-Signing"
 ARCHIVE = WORK / "SPEEDBOX.xcarchive"
 PBX = Path("SPEEDBOX.xcodeproj/project.pbxproj")
 SOURCE_HASH = "9b53c468583d5c12773efdb1be8bdcdef225b4da61bec41c3d0d4a5de25baa34"
-DEVICE_HASH = "6afaaef0b6b4f52091d3599a5955a447ece7393ae622f83c8830a5e383b5f931"
+# SHA-256 of the two uppercase UDIDs, sorted and separated by a single newline.
+DEVICE_SET_HASH = "590aa7436cb74442adbca68b860206ee6fe47e609b644d068b869d6814ed3173"
 BASE = "com.speedbox.client"
 GROUP = "group." + BASE
 TARGETS = {"Runner": ("SB_APP", BASE), "PacketTunnel": ("SB_TUNNEL", BASE + ".tunnel"),
@@ -28,7 +29,7 @@ TARGETS = {"Runner": ("SB_APP", BASE), "PacketTunnel": ("SB_TUNNEL", BASE + ".tu
 VPN = "com.apple.developer.networking.networkextension"
 GROUPS = "com.apple.security.application-groups"
 VERSION = "3.2.4"
-BUILD = "24"
+BUILD = "25"
 MIN_IOS = "15.0"
 FRAMEWORKS = {"App", "Flutter", "mobile_scanner", "path_provider_foundation", "url_launcher_ios"}
 
@@ -156,7 +157,18 @@ def decode_profile(path):
     return plistlib.loads(output("security", "cms", "-D", "-i", path))
 
 
-def validate_profile(profile, target, udid, team=None):
+def validate_devices(profile, target):
+    devices = profile.get("ProvisionedDevices", [])
+    require(isinstance(devices, list) and len(devices) == 2 and
+            all(isinstance(d, str) and d.isascii() for d in devices),
+            "Expected two devices for " + target)
+    ids = sorted(d.upper() for d in devices)
+    digest = hashlib.sha256("\n".join(ids).encode("ascii")).hexdigest()
+    require(ids[0] != ids[1] and digest == DEVICE_SET_HASH,
+            "Unexpected device selection for " + target)
+
+
+def validate_profile(profile, target, team=None):
     bid = TARGETS[target][1]
     teams = profile.get("TeamIdentifier", [])
     require(len(teams) == 1 and re.fullmatch(r"[A-Z0-9]{10}", teams[0]) and
@@ -168,8 +180,7 @@ def validate_profile(profile, target, udid, team=None):
     require("iOS" in profile["Platform"] and not profile.get("ProvisionsAllDevices") and
             not rights.get("get-task-allow") and GROUP in rights.get(GROUPS, []),
             "Use an iOS Ad Hoc profile with " + GROUP + " for " + target)
-    require({x.upper() for x in profile.get("ProvisionedDevices", [])} == {udid.upper()},
-            target + " must include only the selected iPhone UDID.")
+    validate_devices(profile, target)
     if target != "SpeedWidgets":
         require("packet-tunnel-provider" in rights.get(VPN, []), "Enable Network Extensions for " + target)
     now = dt.datetime.now(dt.timezone.utc)
@@ -237,7 +248,7 @@ def verify_code(bundle, team):
             "Unexpected signing identity for " + bundle.name)
 
 
-def verify_ipa(ipa, team, udid, profiles):
+def verify_ipa(ipa, team, profiles):
     verify = WORK / "unpacked"
     run("ditto", "-x", "-k", ipa, verify)
     apps = list((verify / "Payload").glob("*.app"))
@@ -251,7 +262,7 @@ def verify_ipa(ipa, team, udid, profiles):
     for name in TARGETS:
         bundle = app if name == "Runner" else app / "PlugIns" / (name + ".appex")
         p = decode_profile(bundle / "embedded.mobileprovision")
-        validate_profile(p, name, udid, team)
+        validate_profile(p, name, team)
         require(p["UUID"] == profiles[name]["UUID"], "Export changed profile for " + name)
         verify_code(bundle, team)
         rights = plistlib.loads(output("codesign", "--display", "--entitlements", "-", "--xml", bundle))
@@ -266,9 +277,9 @@ def verify_ipa(ipa, team, udid, profiles):
 def result(ipa):
     folder = ROOT / "output"
     folder.mkdir(exist_ok=True)
-    target = folder / f"SPEEDBOX-{VERSION}-B12.ipa"
+    target = folder / f"SPEEDBOX-{VERSION}-B12-Build{BUILD}.ipa"
     shutil.copyfile(ipa, target)
-    print("Verified signed IPA for exactly one iPhone. SHA-256:", hashlib.sha256(target.read_bytes()).hexdigest())
+    print("Verified signed IPA for exactly two iPhones. SHA-256:", hashlib.sha256(target.read_bytes()).hexdigest())
 
 
 def binary_secret(name):
@@ -283,7 +294,6 @@ def binary_secret(name):
 def sign():
     password = os.environ.pop("SB_PASSWORD", "")
     require(password, "Missing Actions secret SB_PASSWORD")
-    udid = None
     p12 = binary_secret("SB_P12")
     raw = {name: binary_secret(secret) for name, (secret, _) in TARGETS.items()}
     profile_dir = Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -317,15 +327,11 @@ def sign():
                 source = tmp / (name + ".mobileprovision")
                 source.write_bytes(data)
                 profile = decode_profile(source)
-                if udid is None:
-                    devices = profile.get("ProvisionedDevices", [])
-                    require(len(devices) == 1, "Select only the requested iPhone in the app profile.")
-                    udid = devices[0].upper()
-                    require(hashlib.sha256(udid.encode("ascii")).hexdigest() == DEVICE_HASH,
-                            "The app profile is for a different iPhone.")
-                    for value in {udid, udid.lower()}:
-                        print("::add-mask::" + value, flush=True)
-                team = validate_profile(profile, name, udid, team)
+                team = validate_profile(profile, name, team)
+                if name == "Runner":
+                    for device in profile["ProvisionedDevices"]:
+                        for value in {device.upper(), device.lower()}:
+                            print("::add-mask::" + value, flush=True)
                 # Keychain identity selectors use the certificate's SHA-1 fingerprint.
                 require(any(hashlib.sha1(der).hexdigest().upper() == cert
                             for der in profile["DeveloperCertificates"]),
@@ -342,7 +348,7 @@ def sign():
                 "-exportOptionsPlist", options, "-exportPath", export)
             files = list(export.glob("*.ipa"))
             require(len(files) == 1, "Expected exactly one exported IPA.")
-            verify_ipa(files[0], team, udid, profiles)
+            verify_ipa(files[0], team, profiles)
             result(files[0])
         finally:
             for dest in installed:

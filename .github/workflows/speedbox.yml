@@ -1,5 +1,5 @@
 name: SPEEDBOX iPhone
-run-name: "SPEEDBOX 3.2.4 B12 (24) • ${{ inputs.sign && 'Ad Hoc IPA' || 'Xcode archive check' }}"
+run-name: "SPEEDBOX 3.2.4 B12 (25) • ${{ inputs.sign && 'Ad Hoc IPA' || 'Xcode archive check' }}"
 on:
   push:
     paths:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       sign:
-        description: Create and verify a signed IPA for the registered iPhone
+        description: Create and verify a signed IPA for both registered iPhones
         type: boolean
         default: true
         required: true
@@ -47,6 +47,6 @@ jobs:
     secrets:
       SB_P12: ${{ secrets.SB_P12 }}
       SB_PASSWORD: ${{ secrets.SB_PASSWORD }}
-      SB_APP: ${{ secrets.SB_APP }}
-      SB_TUNNEL: ${{ secrets.SB_TUNNEL }}
-      SB_WIDGETS: ${{ secrets.SB_WIDGETS }}
+      SB_APP_B12_DUAL: ${{ secrets.SB_APP_B12_DUAL }}
+      SB_TUNNEL_B12_DUAL: ${{ secrets.SB_TUNNEL_B12_DUAL }}
+      SB_WIDGETS_B12_DUAL: ${{ secrets.SB_WIDGETS_B12_DUAL }}
