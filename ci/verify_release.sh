@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check the actual draft asset and put a private, direct link in the run summary.
+# Check the actual draft asset and keep the link out of public run summaries.
 set -euo pipefail
 file=$1
 name=$(basename "$file")
@@ -17,8 +17,17 @@ for delay in 0 3 6 12 20; do
         .size == $size and .digest == $digest)
       | .browser_download_url | select(startswith($prefix) and endswith("/" + $name))
     ] | if length == 1 then .[0] else empty end'); then
-    printf '[%s](%s) · %s bytes\n\nSHA-256 `%s`\n' "$name" "$url" "$size" "$digest" >> "$GITHUB_STEP_SUMMARY"
-    echo "Verified private GitHub asset $name ($size bytes) SHA-256 $digest"
+    if [[ "${REPOSITORY_PRIVATE:-false}" == true ]]; then
+      printf '[%s](%s) · %s bytes\n\nSHA-256 `%s`\n' "$name" "$url" "$size" "$digest" >> "$GITHUB_STEP_SUMMARY"
+    else
+      # An unauthenticated request must not be able to retrieve the IPA.
+      status=$(curl -q -s --max-time 25 -o /dev/null -w '%{http_code}' --head "$url")
+      case "$status" in
+        401|404) echo "Anonymous request denied for the draft asset ($status)." ;;
+        *) echo "Unexpected draft access check status ($status)." >&2; exit 1 ;;
+      esac
+    fi
+    echo "Verified GitHub draft asset $name ($size bytes) SHA-256 $digest"
     exit 0
   fi
 done

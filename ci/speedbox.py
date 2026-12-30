@@ -19,7 +19,7 @@ WORK = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "speedbox-bu
 PROJECT = WORK / "SPEEDBOX-iPhone-Signing"
 ARCHIVE = WORK / "SPEEDBOX.xcarchive"
 PBX = Path("SPEEDBOX.xcodeproj/project.pbxproj")
-SOURCE_HASH = "cd3dcb54f01064cbb98a83657edae67723cb564c1e95584c86c4c991e262dcdb"
+SOURCE_HASH = "9b53c468583d5c12773efdb1be8bdcdef225b4da61bec41c3d0d4a5de25baa34"
 DEVICE_HASH = "6afaaef0b6b4f52091d3599a5955a447ece7393ae622f83c8830a5e383b5f931"
 BASE = "com.speedbox.client"
 GROUP = "group." + BASE
@@ -27,8 +27,8 @@ TARGETS = {"Runner": ("SB_APP", BASE), "PacketTunnel": ("SB_TUNNEL", BASE + ".tu
            "SpeedWidgets": ("SB_WIDGETS", BASE + ".widgets")}
 VPN = "com.apple.developer.networking.networkextension"
 GROUPS = "com.apple.security.application-groups"
-VERSION = "3.2.3"
-BUILD = "23"
+VERSION = "3.2.4"
+BUILD = "24"
 MIN_IOS = "15.0"
 FRAMEWORKS = {"App", "Flutter", "mobile_scanner", "path_provider_foundation", "url_launcher_ios"}
 
@@ -57,8 +57,8 @@ def output(*args):
 def unpack(inputs, work):
     work.mkdir(parents=True, exist_ok=False)
     archive = work / "input.zip"
-    parts = [inputs / f"SPEEDBOX-iPhone-Signing-3.2.0-B11.zip.part{i:03}" for i in range(16)]
-    require(sorted(inputs.glob("*.part*")) == parts, "Expected exactly 16 numbered B11 iPhone parts.")
+    parts = [inputs / f"SPEEDBOX-iPhone-Signing-3.2.0-B12.zip.part{i:03}" for i in range(16)]
+    require(sorted(inputs.glob("*.part*")) == parts, "Expected exactly 16 numbered B12 iPhone parts.")
     require(all(p.is_file() and not p.is_symlink() for p in parts), "Invalid iPhone input.")
     with archive.open("wb") as stream:
         for part in parts:
@@ -128,11 +128,11 @@ def verify_inputs(project):
     require(found == set(TARGETS), "Wrong Xcode targets.")
     check_iphone_launch(project / "Runner/Payload", read(project / "Runner/Info.plist"))
     check_frameworks(project / "Runner/Frameworks")
-    print("Verified B11 input, 3 targets and 5 frameworks for iOS 15.", flush=True)
+    print("Verified B12 input, 3 targets and 5 frameworks for iOS 15.", flush=True)
 
 
 def set_version(project):
-    """Update only the extracted copy. The B11 ZIP and precompiled code remain unchanged."""
+    """Update only the extracted copy. The B12 ZIP and precompiled code remain unchanged."""
     pbx = read(project / PBX)
     updated = set()
     for obj in pbx["objects"].values():
@@ -149,7 +149,7 @@ def set_version(project):
         updated.add(bid)
     require(updated == {bid for _, bid in TARGETS.values()}, "Missing target for version update.")
     write(project / PBX, pbx)
-    print(f"Packaging SPEEDBOX {VERSION} ({BUILD}) from B11.", flush=True)
+    print(f"Packaging SPEEDBOX {VERSION} ({BUILD}) from B12.", flush=True)
 
 
 def decode_profile(path):
@@ -205,7 +205,7 @@ def verify_bundle(app):
     run(sys.executable, "-I", PROJECT / "check_export.py", "--privacy", app)
     launcher = Path("url_launcher_ios.framework/url_launcher_ios_privacy.bundle/PrivacyInfo.xcprivacy")
     require((app / "Frameworks" / launcher).is_file(), "Missing URL launcher privacy manifest.")
-    print("B11 scene, storyboard and Flutter engine callback verified.", flush=True)
+    print("B12 scene, storyboard and Flutter engine callback verified.", flush=True)
     for name, (_, bid) in TARGETS.items():
         bundle = app if name == "Runner" else app / "PlugIns" / (name + ".appex")
         info = read(bundle / "Info.plist")
@@ -266,7 +266,7 @@ def verify_ipa(ipa, team, udid, profiles):
 def result(ipa):
     folder = ROOT / "output"
     folder.mkdir(exist_ok=True)
-    target = folder / f"SPEEDBOX-{VERSION}-B11.ipa"
+    target = folder / f"SPEEDBOX-{VERSION}-B12.ipa"
     shutil.copyfile(ipa, target)
     print("Verified signed IPA for exactly one iPhone. SHA-256:", hashlib.sha256(target.read_bytes()).hexdigest())
 
@@ -356,7 +356,7 @@ def main(mode):
     require(sys.platform == "darwin" and os.getenv("GITHUB_ACTIONS") == "true",
             "Run this script on a fresh GitHub-hosted macOS runner.")
     if mode == "prepare":
-        unpack(ROOT / "B11/iPhone", WORK)
+        unpack(ROOT / "B12/iPhone", WORK)
         verify_inputs(PROJECT)
         run("xcodebuild", "-list", "-project", "SPEEDBOX.xcodeproj", cwd=PROJECT)
         return
