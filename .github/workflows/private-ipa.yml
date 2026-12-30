@@ -27,8 +27,8 @@ jobs:
       ((github.event.repository.private && github.event_name == 'workflow_dispatch') ||
        (github.event_name == 'push' && github.run_attempt == '1' &&
         github.workflow_ref == 'iransearch/SPEEDBOX-iOS/.github/workflows/private-ipa.yml@refs/heads/main' &&
-        github.event.before == '97a9cce682eab57c9209e20a41c321c1fd4263ef'))
-    runs-on: xcode-27
+        github.event.before == '0dd0d16a0f612e799e7875d4f8ee77eafe5940ae'))
+    runs-on: macos-26
     timeout-minutes: 15
     permissions:
       contents: write
@@ -44,8 +44,8 @@ jobs:
       - name: Verify the project and Xcode toolchain
         run: |
           set -euo pipefail
-          if [[ -d /Applications/Xcode_27.3.app/Contents/Developer ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
+          if [[ -d /Applications/Xcode_26.6.app/Contents/Developer ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
             echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           fi
           test "$(git rev-parse HEAD)" = '97a9cce682eab57c9209e20a41c321c1fd4263ef'

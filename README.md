@@ -1,6 +1,6 @@
 # SPEEDBOX 3.2.4 B12 for two registered iPhones
 
-This project uses Xcode 27 on GitHub Actions to package a fixed, precompiled iOS app. The original B12 package is 3.2.0 (20). The workflow sets the version to 3.2.4 (25) for the app and both extensions in the extracted Xcode project. The compiled Flutter UI can still display its own version label. It contains Runner, PacketTunnel, SpeedWidgets and five frameworks. Minimum iOS version is 15.0.
+B12 contains iOS binaries compiled with Xcode 27.3. GitHub Actions packages and signs the supplied binaries with Xcode. The original B12 package is 3.2.0 (20). The workflow sets the version to 3.2.4 (25) for the app and both extensions in the extracted Xcode project. The compiled Flutter UI can still display its own version label. It contains Runner, PacketTunnel, SpeedWidgets and five frameworks. Minimum iOS version is 15.0.
 
 ## Archive check
 
