@@ -1,5 +1,5 @@
 name: SPEEDBOX private IPA
-run-name: SPEEDBOX 3.2.4 B12 • Signed iPhone IPA (unpublished draft)
+run-name: SPEEDBOX 3.2.4 B12 (25) • Signed iPhone IPA (unpublished draft)
 on:
   push:
     branches: [main]
@@ -11,11 +11,11 @@ on:
         required: true
       SB_PASSWORD:
         required: true
-      SB_APP:
+      SB_APP_B12_DUAL:
         required: true
-      SB_TUNNEL:
+      SB_TUNNEL_B12_DUAL:
         required: true
-      SB_WIDGETS:
+      SB_WIDGETS_B12_DUAL:
         required: true
 permissions: {}
 jobs:
@@ -27,16 +27,16 @@ jobs:
       ((github.event.repository.private && github.event_name == 'workflow_dispatch') ||
        (github.event_name == 'push' && github.run_attempt == '1' &&
         github.workflow_ref == 'iransearch/SPEEDBOX-iOS/.github/workflows/private-ipa.yml@refs/heads/main' &&
-        github.event.before == 'a77e6013955ead45bb77f71c7f85bbb85935f230'))
+        github.event.before == '97a9cce682eab57c9209e20a41c321c1fd4263ef'))
     runs-on: xcode-27
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - name: Check out the reviewed SPEEDBOX 3.2.4 B12 build
+      - name: Check out the reviewed SPEEDBOX 3.2.4 B12 (25) build
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a77e6013955ead45bb77f71c7f85bbb85935f230
+          ref: 97a9cce682eab57c9209e20a41c321c1fd4263ef
           persist-credentials: false
           sparse-checkout: |
             ci
@@ -48,16 +48,16 @@ jobs:
             export DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer
             echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           fi
-          test "$(git rev-parse HEAD)" = 'a77e6013955ead45bb77f71c7f85bbb85935f230'
+          test "$(git rev-parse HEAD)" = '97a9cce682eab57c9209e20a41c321c1fd4263ef'
           xcodebuild -version
           python3 -I ci/speedbox.py prepare
-      - name: Sign, export and verify one registered iPhone
+      - name: Sign, export and verify two registered iPhones
         env:
           SB_P12: ${{ secrets.SB_P12 }}
           SB_PASSWORD: ${{ secrets.SB_PASSWORD }}
-          SB_APP: ${{ secrets.SB_APP }}
-          SB_TUNNEL: ${{ secrets.SB_TUNNEL }}
-          SB_WIDGETS: ${{ secrets.SB_WIDGETS }}
+          SB_APP: ${{ secrets.SB_APP_B12_DUAL }}
+          SB_TUNNEL: ${{ secrets.SB_TUNNEL_B12_DUAL }}
+          SB_WIDGETS: ${{ secrets.SB_WIDGETS_B12_DUAL }}
         run: |
           set -euo pipefail
           umask 077
@@ -66,7 +66,7 @@ jobs:
             echo "Ad Hoc signing or verification failed. Signing output withheld." >&2
             exit 1
           fi
-          echo "Verified the B12 IPA, all three signed targets and exactly one registered iPhone."
+          echo "Verified the B12 IPA, all three signed targets and exactly two registered iPhones."
       - name: Store the IPA in an unpublished draft and check access
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,12 +75,12 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" = 1514323510
           REPOSITORY_PRIVATE=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
           export REPOSITORY_PRIVATE
-          file=output/SPEEDBOX-3.2.4-B12.ipa
+          file=output/SPEEDBOX-3.2.4-B12-Build25.ipa
           test -s "$file"
           digest=$(shasum -a 256 "$file" | awk '{print $1}')
-          gh release create "speedbox-3.2.4-b12-adhoc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          gh release create "speedbox-3.2.4-b12-build25-adhoc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
-            --title "SPEEDBOX 3.2.4 B12 (24) for one iPhone" \
+            --title "SPEEDBOX 3.2.4 B12 (25) for two iPhones" \
             --notes "Private Ad Hoc IPA. Contains device-specific profiles. Keep this release unpublished. Build source $(git rev-parse HEAD). SHA-256: $digest" \
             "$file" >/dev/null 2>&1
           bash ci/verify_release.sh "$file"
