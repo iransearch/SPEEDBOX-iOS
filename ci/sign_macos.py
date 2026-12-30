@@ -1,4 +1,4 @@
-"""Sign a verified B9 archive with a temporary Developer ID keychain on a macOS runner."""
+"""Sign a verified B11 archive with a temporary Developer ID keychain on a macOS runner."""
 import base64
 import datetime as dt
 import hashlib

@@ -1,6 +1,6 @@
 # SPEEDBOX for macOS
 
-Use the macos branch for the B9 Mac Direct package. The 28 original parts are preserved under B9/Mac. The Xcode project contains precompiled binaries for Apple silicon and Intel. The minimum system version is macOS 13. The workflow sets the three targets to 3.2.2 (22) in a temporary project. The compiled Flutter UI can retain its original version label.
+Use the macos branch for the B11 Mac Direct package. The 28 original parts are preserved under B11/Mac. The Xcode project contains precompiled binaries for Apple silicon and Intel. The minimum system version is macOS 13. The workflow sets the three targets to 3.2.3 (23) in a temporary project. The compiled Flutter UI can retain its original version label.
 
 ## Mac identities
 
@@ -16,4 +16,4 @@ The separate signing workflow is restricted to this private repository, the owne
 
 The signing step alone receives SB_MAC_P12, SB_MAC_PASSWORD, SB_MAC_APP, SB_MAC_TUNNEL and SB_MAC_WIDGETS from repository secrets. All except the password hold base64-encoded binary files. The certificate is imported into a temporary keychain. The workflow signs nested helpers and frameworks first, then the tunnel, widget, host and disk image. It checks the profiles, entitlement values, secure timestamps and signatures, and mounts the final DMG read-only to validate its contents. The image is kept in an unpublished draft release. Keep signing keys, profiles and generated binaries out of Git.
 
-This workflow does not submit software to Apple's notary service. A Developer ID signature alone is insufficient to activate the VPN system extension on a standard Mac. Complete notarization before distribution. No installation or live VPN connection is tested by this job.
+The signing workflow produces the input for a separate notarization job. With authorization for that submission, pin the signed GitHub asset ID, SHA-256 and previous commit in the notary workflow. Submit the image once, require Apple acceptance, staple the ticket and verify Gatekeeper on the image and mounted app. Save the verified DMG in a private draft and deliver its direct download link. Revoke the temporary app-specific password and remove the temporary secrets after processing. Signing alone does not enable the VPN system extension on a standard Mac. Installation and a live VPN connection require a real Mac.

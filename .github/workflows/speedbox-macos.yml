@@ -1,12 +1,12 @@
 name: SPEEDBOX Mac
-run-name: SPEEDBOX 3.2.2 B9 (22) • macOS universal archive
+run-name: SPEEDBOX 3.2.3 B11 (23) • macOS universal archive
 on:
   push:
     branches: [macos]
     paths:
       - '.github/workflows/speedbox-macos.yml'
       - 'ci/macos.py'
-      - 'B9/Mac/**'
+      - 'B11/Mac/**'
 permissions: {}
 jobs:
   archive:
@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             ci
-            B9/Mac
+            B11/Mac
       - name: Build and verify both Mac architectures without signing credentials
         run: |
           set -euo pipefail
@@ -38,10 +38,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
-          file=output/SPEEDBOX-3.2.2-B9-macOS-unsigned.xcarchive.zip
+          file=output/SPEEDBOX-3.2.3-B11-macOS-unsigned.xcarchive.zip
           test -s "$file"
           digest=$(shasum -a 256 "$file" | awk '{print $1}')
-          gh release create "mac-b9-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          gh release create "mac-b11-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "SPEEDBOX 3.2.2 B9 · Mac archive for signing" \
+            --title "SPEEDBOX 3.2.3 B11 · Mac archive for signing" \
             --notes "Unsigned Xcode archive. VPN use requires Developer ID signing and notarization. Keep private. Source $GITHUB_SHA. SHA-256 $digest" "$file"
+          bash ci/verify_release.sh "$file"

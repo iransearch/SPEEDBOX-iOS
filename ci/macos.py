@@ -1,4 +1,4 @@
-"""Prepare and check the B9 Mac Direct kit. The archive job has no Apple credentials."""
+"""Prepare and check the B11 Mac Direct kit. The archive job has no Apple credentials."""
 import hashlib
 import os
 from pathlib import Path
@@ -12,11 +12,11 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PARTS = ROOT / 'B9/Mac'
+PARTS = ROOT / 'B11/Mac'
 KIT = 'SPEEDBOX-Mac-Direct-Signing'
-SOURCE = '7c792d43befc1c27e6327a4fb57d70fb19897e8127869e65de6a5b11de96b461'
-VERSION, BUILD = '3.2.2', '22'
-LABEL = f'SPEEDBOX-{VERSION}-B9-macOS'
+SOURCE = 'c7e59b426574608c82c949813b235e4cd3ea9a446bdbd12067ba51b2ed42574d'
+VERSION, BUILD = '3.2.3', '23'
+LABEL = f'SPEEDBOX-{VERSION}-B11-macOS'
 TEAM = 'SV4YJ265QX'
 ORIGINAL = 'com.speedbox.client'
 BASE = ORIGINAL + '.mac'
@@ -57,15 +57,15 @@ def run(*cmd, **kw):
 
 
 def unpack(folder, work):
-    parts = [folder / f'{KIT}-3.2.0-B9.zip.part{i:03}' for i in range(28)]
-    require(sorted(folder.glob('*.part*')) == parts, 'Expected exactly 28 numbered B9 parts')
+    parts = [folder / f'{KIT}-3.2.0-B11.zip.part{i:03}' for i in range(28)]
+    require(sorted(folder.glob('*.part*')) == parts, 'Expected exactly 28 numbered B11 parts')
     source = work / 'Mac.zip'
     with source.open('xb') as dest:
         for part in parts:
             require(part.is_file() and not part.is_symlink(), 'Invalid archive part')
             with part.open('rb') as src:
                 shutil.copyfileobj(src, dest)
-    require(hashlib.sha256(source.read_bytes()).hexdigest() == SOURCE, 'B9 Mac ZIP checksum mismatch')
+    require(hashlib.sha256(source.read_bytes()).hexdigest() == SOURCE, 'B11 Mac ZIP checksum mismatch')
     with zipfile.ZipFile(source) as z:
         for item in z.infolist():
             name = Path(item.filename)
@@ -128,7 +128,7 @@ def configure(project):
     for name in sorted(SHARED):
         framework = name + '.framework'
         shutil.copytree(project / 'Runner/Frameworks' / framework, nested / framework, symlinks=True)
-    print(f'Mac B9 input verified. Packaging {VERSION} ({BUILD}) with self-contained PacketTunnel.', flush=True)
+    print(f'Mac B11 input verified. Packaging {VERSION} ({BUILD}) with self-contained PacketTunnel.', flush=True)
 
 
 def check_binary(binary, frameworks):
