@@ -1,5 +1,5 @@
 name: SPEEDBOX Mac Developer ID
-run-name: SPEEDBOX 3.2.2 B9 (22) • Signed Mac DMG
+run-name: SPEEDBOX 3.2.3 B11 (23) • Signed Mac DMG
 on:
   push:
     branches: [macos]
@@ -11,20 +11,20 @@ jobs:
     if: >-
       github.repository_id == '1514323510' && github.event.repository.private &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.ref == 'refs/heads/macos'
+      github.event.before == '7f20a85fd500a5cf1c57edb5ca00a2aa3dd739e8' && github.ref == 'refs/heads/macos'
     runs-on: xcode-27
     timeout-minutes: 20
     permissions:
       contents: write
     steps:
-      - name: Check out the reviewed Mac build and B9 input
+      - name: Check out the reviewed Mac build and B11 input
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 7d5b960de03d70caaaa5095ac73cff220283d816
+          ref: 7f20a85fd500a5cf1c57edb5ca00a2aa3dd739e8
           persist-credentials: false
           sparse-checkout: |
             ci
-            B9/Mac
+            B11/Mac
       - name: Archive the universal Mac application and verify all dependencies
         run: |
           set -euo pipefail
@@ -48,10 +48,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
-          file=output/SPEEDBOX-3.2.2-B9-macOS.dmg
+          file=output/SPEEDBOX-3.2.3-B11-macOS.dmg
           test -s "$file"
           digest=$(shasum -a 256 "$file" | awk '{print $1}')
-          gh release create "mac-b9-developer-id-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          gh release create "mac-b11-developer-id-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "SPEEDBOX 3.2.2 B9 · macOS Developer ID" \
+            --title "SPEEDBOX 3.2.3 B11 · macOS Developer ID" \
             --notes "Signed universal disk image. Not notarized. The VPN system extension requires notarization. Keep private. Source $(git rev-parse HEAD). SHA-256 $digest" "$file"
+          bash ci/verify_release.sh "$file"
