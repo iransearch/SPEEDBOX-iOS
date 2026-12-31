@@ -1,5 +1,5 @@
 name: SPEEDBOX Mac Developer ID
-run-name: SPEEDBOX 3.2.5 B13 (26) • Signed Mac DMG
+run-name: SPEEDBOX 3.2.6 B14 (27) • Signed Mac DMG
 on:
   push:
     branches: [macos]
@@ -13,20 +13,20 @@ jobs:
       github.event_name == 'push' && github.run_attempt == '1' &&
       github.workflow_ref == 'iransearch/SPEEDBOX-iOS/.github/workflows/sign-macos.yml@refs/heads/macos' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.before == 'bb917faa6b3b6076a8698c2cb8d175aae05fd8a5' && github.ref == 'refs/heads/macos'
+      github.event.before == 'b851c829bdf1e2023c201f1a4d24fcd88bc84829' && github.ref == 'refs/heads/macos'
     runs-on: macos-26-intel
     timeout-minutes: 20
     permissions:
       contents: write
     steps:
-      - name: Check out the reviewed Mac build and B13 input
+      - name: Check out the reviewed Mac build and B14 input
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e95c87acd037cc06aa32450b2c583c6d30b4f90
+          ref: b851c829bdf1e2023c201f1a4d24fcd88bc84829
           persist-credentials: false
           sparse-checkout: |
             ci
-            B13/Mac
+            B14/Mac
       - name: Archive the universal Mac application and verify all dependencies
         run: |
           set -euo pipefail
@@ -34,7 +34,7 @@ jobs:
             export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
             echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           fi
-          test "$(git rev-parse HEAD)" = '0e95c87acd037cc06aa32450b2c583c6d30b4f90'
+          test "$(git rev-parse HEAD)" = 'b851c829bdf1e2023c201f1a4d24fcd88bc84829'
           xcodebuild -version
           python3 -I ci/macos.py
       - name: Sign with Developer ID and verify the mounted disk image
@@ -58,11 +58,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" = 1514323510
-          file=output/SPEEDBOX-3.2.5-B13-macOS.dmg
+          file=output/SPEEDBOX-3.2.6-B14-macOS.dmg
           test -s "$file"
           digest=$(shasum -a 256 "$file" | awk '{print $1}')
-          gh release create "mac-b13-developer-id-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+          gh release create "mac-b14-developer-id-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "SPEEDBOX 3.2.5 B13 · macOS Developer ID" \
+            --title "SPEEDBOX 3.2.6 B14 · macOS Developer ID" \
             --notes "Signed universal disk image. Not notarized. The VPN system extension requires notarization. Keep private. Source $(git rev-parse HEAD). SHA-256 $digest" "$file" >/dev/null 2>&1
           bash ci/verify_release.sh "$file"
