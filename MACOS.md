@@ -1,6 +1,6 @@
 # SPEEDBOX for macOS
 
-Use the macos branch for the B11 Mac Direct package. The 28 original parts are preserved under B11/Mac. The Xcode project contains precompiled binaries for Apple silicon and Intel. The minimum system version is macOS 13. The workflow sets the three targets to 3.2.3 (23) in a temporary project. The compiled Flutter UI can retain its original version label.
+Use the macos branch for the B13 Mac Direct package. The 29 original parts are preserved under B13/Mac. The Xcode project contains precompiled binaries for Apple silicon and Intel. The minimum system version is macOS 13. The workflow sets the three targets to 3.2.5 (26) in a temporary project. The compiled Flutter UI can retain its original version label.
 
 ## Mac identities
 
@@ -8,11 +8,11 @@ The app uses com.speedbox.client.mac, with the .tunnel and .widgets suffixes for
 
 ## Archive
 
-Relevant owner pushes to macos run the archive workflow. It checks the ZIP digest, restores the versioned framework links, archives the Xcode project in Release and verifies both architectures. An unpublished draft contains the unsigned archive for inspection when requested by the workflow. The archive is an intermediate build.
+In a private repository, relevant owner pushes to macos run the archive workflow. It checks the ZIP digest, restores the versioned framework links, archives the Xcode project in Release and verifies both architectures. An unpublished draft contains the unsigned archive for inspection when requested by the workflow. The archive is an intermediate build.
 
 ## Private Developer ID disk image
 
-The separate signing workflow is restricted to this private repository, the owner and the macos branch. For another copy of this exact build, rerun the signed job in GitHub Actions. For a future revision, review the source, commit it, then update the source revision in the signing workflow and push that workflow on macos. Only a change to that workflow requests signing.
+For B13 build 26 on this public repository, only the original owner push from the reviewed revision on macos may sign. The job checks out that exact commit, withholds signing output from public logs and verifies that the uploaded draft is inaccessible anonymously. Do not publish the drafts. Future signing in a public repository requires separate authorization.
 
 The signing step alone receives SB_MAC_P12, SB_MAC_PASSWORD, SB_MAC_APP, SB_MAC_TUNNEL and SB_MAC_WIDGETS from repository secrets. All except the password hold base64-encoded binary files. The certificate is imported into a temporary keychain. The workflow signs nested helpers and frameworks first, then the tunnel, widget, host and disk image. It checks the profiles, entitlement values, secure timestamps and signatures, and mounts the final DMG read-only to validate its contents. The image is kept in an unpublished draft release. Keep signing keys, profiles and generated binaries out of Git.
 
