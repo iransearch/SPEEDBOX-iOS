@@ -27,8 +27,8 @@ jobs:
       ((github.event.repository.private && github.event_name == 'workflow_dispatch') ||
        (github.event_name == 'push' && github.run_attempt == '1' &&
         github.workflow_ref == 'iransearch/SPEEDBOX-iOS/.github/workflows/private-ipa.yml@refs/heads/main' &&
-        github.event.before == '5412dda16fecf19e3ec0e800e026aa1681e7d330'))
-    runs-on: macos-26
+        github.event.before == '6502ef526fb75e1e082156c446b9a0433fc288ce'))
+    runs-on: macos-26-intel
     timeout-minutes: 15
     permissions:
       contents: write
