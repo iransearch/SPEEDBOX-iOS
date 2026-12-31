@@ -1,10 +1,10 @@
 name: SPEEDBOX iPhone
-run-name: "SPEEDBOX 3.2.5 B13 (26) • ${{ inputs.sign && 'Ad Hoc IPA' || 'Xcode archive check' }}"
+run-name: "SPEEDBOX 3.2.6 B14 (27) • ${{ inputs.sign && 'Ad Hoc IPA' || 'Xcode archive check' }}"
 on:
   push:
     paths:
       - 'ci/speedbox.py'
-      - 'B13/iPhone/**'
+      - 'B14/iPhone/**'
   workflow_dispatch:
     inputs:
       sign:
@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             ci
-            B13/iPhone
+            B14/iPhone
           fetch-depth: 1
       - name: Select Xcode and validate the uploaded project
         run: |
