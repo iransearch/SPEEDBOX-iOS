@@ -13,8 +13,8 @@ jobs:
       github.event_name == 'push' && github.run_attempt == '1' &&
       github.workflow_ref == 'iransearch/SPEEDBOX-iOS/.github/workflows/sign-macos.yml@refs/heads/macos' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      github.event.before == '0e95c87acd037cc06aa32450b2c583c6d30b4f90' && github.ref == 'refs/heads/macos'
-    runs-on: macos-26
+      github.event.before == 'bb917faa6b3b6076a8698c2cb8d175aae05fd8a5' && github.ref == 'refs/heads/macos'
+    runs-on: macos-26-intel
     timeout-minutes: 20
     permissions:
       contents: write
